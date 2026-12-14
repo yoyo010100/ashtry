@@ -6,6 +6,7 @@ use Database\Factories\VendorUserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -27,6 +28,24 @@ class VendorUser extends Authenticatable
      * @var string
      */
     protected $rememberTokenName = '';
+
+    /**
+     * Get the vendor the person works for, or null once that vendor is deleted.
+     *
+     * @return BelongsTo<Vendor, $this>
+     */
+    public function vendor(): BelongsTo
+    {
+        return $this->belongsTo(Vendor::class);
+    }
+
+    /**
+     * Determine if both the person and their vendor are allowed in the portal.
+     */
+    public function canAccessPortal(): bool
+    {
+        return $this->is_active && $this->vendor?->isActive() === true;
+    }
 
     /**
      * Get the attributes that should be cast.

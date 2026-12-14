@@ -39,11 +39,12 @@ trait InteractsWithPortals
                 Route::post("{$prefix}/login/{id}", function (Request $request, int $id) use ($guard) {
                     Auth::guard($guard)->loginUsingId($id, $request->boolean('remember'));
                 });
-                Route::post("{$prefix}/logout", fn () => Auth::guard($guard)->logout());
                 Route::get(self::PORTAL_PAGES[$guard], fn () => "{$guard}:".Auth::guard($guard)->id())
                     ->middleware("auth:{$guard}");
             }
 
+            // The customer and vendor portals have a real logout route.
+            Route::post('/admin/logout', fn () => Auth::guard('admin')->logout());
             Route::get('/', fn () => 'home');
             Route::post('/impersonate/{customerId}/{adminId}', function (SessionManager $sessions, int $customerId, int $adminId) {
                 Auth::guard('customer')->loginUsingId($customerId);
@@ -108,12 +109,14 @@ trait InteractsWithPortals
     }
 
     /**
-     * Drop the guards and session store, which PHP would discard between real requests.
+     * Drop the guards, session store and the redirector that holds on to the store,
+     * which PHP would discard between real requests.
      */
     private function forgetRequestState(): void
     {
         Auth::forgetGuards();
         $this->app->make('session')->forgetDrivers();
         $this->app->forgetInstance('session.store');
+        $this->app->forgetInstance('redirect');
     }
 }

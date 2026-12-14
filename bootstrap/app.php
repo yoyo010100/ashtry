@@ -1,6 +1,8 @@
 <?php
 
 use App\Domain\Auth\Enums\AuthGuard;
+use App\Http\Middleware\EnsureVendorIsActive;
+use App\Http\Middleware\EnsureVendorPasswordChanged;
 use App\Http\Middleware\UseGuardSession;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -17,6 +19,13 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(prepend: UseGuardSession::class);
+
+        // Every vendor portal route except login and logout belongs in this group.
+        $middleware->group('vendor', [
+            'auth:vendor',
+            EnsureVendorIsActive::class,
+            EnsureVendorPasswordChanged::class,
+        ]);
 
         // The exception renderer below picks the login page, because only the exception knows the guard.
         $middleware->redirectGuestsTo(null);
