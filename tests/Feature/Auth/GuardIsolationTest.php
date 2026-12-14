@@ -112,7 +112,9 @@ class GuardIsolationTest extends TestCase
         $this->browse('GET', '/api/with-session')->assertUnauthorized();
     }
 
-    #[DataProvider('guards')]
+    #[TestWith(['customer'])]
+    #[TestWith(['vendor'])]
+    #[TestWith(['admin'])]
     public function test_route_with_the_default_guard_accepts_the_account_of_its_portal(string $guard): void
     {
         $uri = ['customer' => '/whoami', 'vendor' => '/vendor/whoami', 'admin' => '/admin/whoami'][$guard];
