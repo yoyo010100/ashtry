@@ -20,6 +20,7 @@ class UnauthenticatedResponseTest extends TestCase
             'storefront page with the default guard' => ['/account', 'auth', '/login'],
             'vendor page with the default guard' => ['/vendor/dashboard', 'auth', '/vendor/login'],
             'admin page with the default guard' => ['/admin/dashboard', 'auth', '/admin/login'],
+            'super admin page with the default guard' => ['/superadmin/settings', 'auth', '/admin/login'],
             'admin guard outside the admin prefix' => ['/reports', 'auth:admin', '/admin/login'],
             'storefront path that only starts like a prefix' => ['/vendors', 'auth', '/login'],
         ];

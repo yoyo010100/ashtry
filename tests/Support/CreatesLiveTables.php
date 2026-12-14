@@ -46,7 +46,7 @@ trait CreatesLiveTables
             PREG_SET_ORDER,
         );
 
-        return array_map(function (array $column): string {
+        $definitions = array_map(function (array $column): string {
             if (str_contains($column['extra'], 'auto_increment')) {
                 return "{$column['name']} integer primary key autoincrement";
             }
@@ -65,8 +65,17 @@ trait CreatesLiveTables
 
             return $column['name'].' '.$type
                 .($column['nullable'] === 'NO' ? ' not null' : '')
-                .$default
-                .($column['key'] === '`PRI`' ? ' primary key' : '');
+                .$default;
         }, $columns);
+
+        // An auto-increment column already declares itself as the primary key above.
+        $primaryKey = array_column(array_filter(
+            $columns,
+            fn (array $column): bool => $column['key'] === '`PRI`' && ! str_contains($column['extra'], 'auto_increment'),
+        ), 'name');
+
+        return $primaryKey === []
+            ? $definitions
+            : [...$definitions, 'primary key ('.implode(', ', $primaryKey).')'];
     }
 }

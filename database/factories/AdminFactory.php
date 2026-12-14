@@ -30,4 +30,24 @@ class AdminFactory extends Factory
             'must_change_password' => false,
         ];
     }
+
+    /**
+     * Indicate that the admin has every permission.
+     */
+    public function superAdmin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => Admin::ROLE_SUPER,
+        ]);
+    }
+
+    /**
+     * Grant permissions to the admin.
+     */
+    public function withPermissions(string ...$permissions): static
+    {
+        return $this->afterCreating(fn (Admin $admin) => $admin->permissions()->createMany(
+            array_map(fn (string $permission): array => ['permission' => $permission], $permissions),
+        ));
+    }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Web\AdminAuthController;
 use App\Http\Controllers\Web\CustomerAuthController;
 use App\Http\Controllers\Web\VendorAuthController;
 use Illuminate\Support\Facades\Route;
@@ -20,5 +21,14 @@ Route::prefix('vendor')->name('vendor.')->group(function (): void {
 
     Route::middleware('vendor')->group(function (): void {
         Route::post('/password/change', [VendorAuthController::class, 'changePassword'])->name('password.change');
+    });
+});
+
+Route::prefix('admin')->name('admin.')->group(function (): void {
+    Route::post('/login', [AdminAuthController::class, 'login'])->name('login');
+    Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
+
+    Route::middleware('admin')->group(function (): void {
+        Route::post('/password/change', [AdminAuthController::class, 'changePassword'])->name('password.change');
     });
 });

@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Gives the storefront, /vendor and /admin their own session cookie and default guard.
+ * /superadmin shares those of /admin.
  *
  * Each sessions row can name one account only, so a browser that is signed in to
  * several portals needs one session per portal. Must run before StartSession.

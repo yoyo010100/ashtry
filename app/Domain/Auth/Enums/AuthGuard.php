@@ -19,7 +19,7 @@ enum AuthGuard: string
     public static function fromRequest(Request $request): self
     {
         return match (true) {
-            $request->is('admin', 'admin/*') => self::Admin,
+            $request->is('admin', 'admin/*', 'superadmin', 'superadmin/*') => self::Admin,
             $request->is('vendor', 'vendor/*') => self::Vendor,
             default => self::Customer,
         };

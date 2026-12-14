@@ -1,6 +1,10 @@
 <?php
 
 use App\Domain\Auth\Enums\AuthGuard;
+use App\Http\Middleware\EnsureAdminIsActive;
+use App\Http\Middleware\EnsureAdminPasswordChanged;
+use App\Http\Middleware\EnsureAdminPermission;
+use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\EnsureVendorIsActive;
 use App\Http\Middleware\EnsureVendorPasswordChanged;
 use App\Http\Middleware\UseGuardSession;
@@ -25,6 +29,19 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth:vendor',
             EnsureVendorIsActive::class,
             EnsureVendorPasswordChanged::class,
+        ]);
+
+        // The same goes for every back office route. Add "admin.role:super" on /superadmin
+        // routes, and "admin.permission:..." on the routes of each area.
+        $middleware->group('admin', [
+            'auth:admin',
+            EnsureAdminIsActive::class,
+            EnsureAdminPasswordChanged::class,
+        ]);
+
+        $middleware->alias([
+            'admin.role' => EnsureAdminRole::class,
+            'admin.permission' => EnsureAdminPermission::class,
         ]);
 
         // The exception renderer below picks the login page, because only the exception knows the guard.

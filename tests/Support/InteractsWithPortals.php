@@ -43,8 +43,6 @@ trait InteractsWithPortals
                     ->middleware("auth:{$guard}");
             }
 
-            // The customer and vendor portals have a real logout route.
-            Route::post('/admin/logout', fn () => Auth::guard('admin')->logout());
             Route::get('/', fn () => 'home');
             Route::post('/impersonate/{customerId}/{adminId}', function (SessionManager $sessions, int $customerId, int $adminId) {
                 Auth::guard('customer')->loginUsingId($customerId);
