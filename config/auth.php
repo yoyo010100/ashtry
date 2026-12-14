@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Admin;
 use App\Models\User;
+use App\Models\VendorUser;
 
 return [
 
@@ -16,7 +18,7 @@ return [
     */
 
     'defaults' => [
-        'guard' => env('AUTH_GUARD', 'web'),
+        'guard' => env('AUTH_GUARD', 'customer'),
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
 
@@ -35,11 +37,30 @@ return [
     |
     | Supported: "session"
     |
+    | The "customer", "vendor" and "admin" names are stored in sessions.guard_name
+    | and must match App\Domain\Auth\Enums\AuthGuard. The "sanctum" guard serves the
+    | mobile APIs; its provider limits it to tokens that belong to customers.
+    |
     */
 
     'guards' => [
-        'web' => [
+        'customer' => [
             'driver' => 'session',
+            'provider' => 'users',
+        ],
+
+        'vendor' => [
+            'driver' => 'session',
+            'provider' => 'vendor_users',
+        ],
+
+        'admin' => [
+            'driver' => 'session',
+            'provider' => 'admins',
+        ],
+
+        'sanctum' => [
+            'driver' => 'sanctum',
             'provider' => 'users',
         ],
     ],
@@ -64,13 +85,18 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', User::class),
+            'model' => User::class,
         ],
 
-        // 'users' => [
-        //     'driver' => 'database',
-        //     'table' => 'users',
-        // ],
+        'vendor_users' => [
+            'driver' => 'eloquent',
+            'model' => VendorUser::class,
+        ],
+
+        'admins' => [
+            'driver' => 'eloquent',
+            'model' => Admin::class,
+        ],
     ],
 
     /*

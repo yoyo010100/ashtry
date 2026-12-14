@@ -1,5 +1,8 @@
 <?php
 
+use App\Domain\Auth\Enums\AuthGuard;
+use App\Http\Middleware\UseGuardSession;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,10 +15,21 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->web(prepend: UseGuardSession::class);
+
+        // The exception renderer below picks the login page, because only the exception knows the guard.
+        $middleware->redirectGuestsTo(null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
-        );
+        $wantsJson = fn (Request $request): bool => $request->is('api/*') || $request->expectsJson();
+
+        $exceptions->shouldRenderJsonWhen($wantsJson);
+
+        $exceptions->render(function (AuthenticationException $exception, Request $request) use ($wantsJson) {
+            if ($wantsJson($request)) {
+                return null; // Laravel's own renderer answers with a 401 JSON response.
+            }
+
+            return redirect()->guest(AuthGuard::forUnauthenticated($exception->guards(), $request)->loginPath());
+        });
     })->create();
