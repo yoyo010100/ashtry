@@ -22,7 +22,7 @@ class VendorAuthService
 
     private const LOGIN_DISABLED = 'Vendor login is currently disabled.';
 
-    public function __construct(private SessionManager $sessions) {}
+    public function __construct(private SessionManager $sessions, private AccountLockout $lockout) {}
 
     /**
      * Verify a vendor user's credentials and apply the lockout policy.
@@ -36,9 +36,8 @@ class VendorAuthService
     public function login(string $email, string $password, ?string $ipAddress = null, ?string $userAgent = null): VendorUser
     {
         $email = Str::lower(trim($email));
-        $settings = AuthSetting::current();
 
-        if (! $settings->allow_vendor_login) {
+        if (! AuthSetting::current()->allow_vendor_login) {
             $this->recordAttempt($email, $ipAddress, $userAgent, false);
 
             throw ValidationException::withMessages(['email' => self::LOGIN_DISABLED]);
@@ -48,8 +47,8 @@ class VendorAuthService
 
         if ($vendorUser === null
             || ! $vendorUser->canAccessPortal()
-            || $vendorUser->locked_until?->isFuture()
-            || ! $this->passwordMatches($vendorUser, $password, $settings)
+            || $this->lockout->isLocked($vendorUser)
+            || ! $this->passwordMatches($vendorUser, $password)
         ) {
             $this->recordAttempt($email, $ipAddress, $userAgent, false);
 
@@ -110,40 +109,15 @@ class VendorAuthService
     /**
      * Check the password, counting a wrong one towards the lockout.
      */
-    private function passwordMatches(VendorUser $vendorUser, string $password, AuthSetting $settings): bool
+    private function passwordMatches(VendorUser $vendorUser, string $password): bool
     {
         if (Hash::check($password, $vendorUser->password)) {
             return true;
         }
 
-        $this->registerFailedAttempt($vendorUser, $settings);
+        $this->lockout->registerFailure($vendorUser);
 
         return false;
-    }
-
-    /**
-     * Count a wrong password and lock the account when the limit is reached.
-     *
-     * The row is locked while counting, so that parallel guesses are all counted.
-     */
-    private function registerFailedAttempt(VendorUser $vendorUser, AuthSetting $settings): void
-    {
-        DB::transaction(function () use ($vendorUser, $settings): void {
-            $current = VendorUser::query()->lockForUpdate()->find($vendorUser->id);
-
-            if ($current === null) {
-                return;
-            }
-
-            $previousAttempts = $current->locked_until?->isPast() ? 0 : $current->failed_login_attempts;
-            $attempts = min(255, $previousAttempts + 1);
-            $isLocked = $attempts >= max(1, $settings->max_login_attempts);
-
-            $current->forceFill([
-                'failed_login_attempts' => $attempts,
-                'locked_until' => $isLocked ? now()->addMinutes(max(1, $settings->lockout_minutes)) : null,
-            ])->save();
-        });
     }
 
     /**

@@ -28,6 +28,8 @@ class CustomerAuthService
 
     private const RESET_TOKEN_INVALID = 'This password reset token is invalid or has expired.';
 
+    public function __construct(private AccountLockout $lockout) {}
+
     /**
      * Create a customer account when signup is open and the password is long enough.
      *
@@ -74,7 +76,6 @@ class CustomerAuthService
     public function login(string $email, string $password, ?string $ipAddress = null, ?string $userAgent = null): User
     {
         $email = $this->normalizeEmail($email);
-        $settings = AuthSetting::current();
         $user = User::withTrashed()->where('email', $email)->first();
 
         if ($user === null || $user->trashed() || ! $user->is_active) {
@@ -82,17 +83,13 @@ class CustomerAuthService
             $this->fail();
         }
 
-        if ($user->locked_until !== null && $user->locked_until->isFuture()) {
+        if ($this->lockout->isLocked($user)) {
             $this->recordAttempt($email, $ipAddress, $userAgent, false);
             $this->fail();
         }
 
-        if ($user->locked_until !== null) {
-            $user->forceFill(['failed_login_attempts' => 0, 'locked_until' => null])->save();
-        }
-
         if (! Hash::check($password, $user->password)) {
-            $this->registerFailedAttempt($user, $settings);
+            $this->lockout->registerFailure($user);
             $this->recordAttempt($email, $ipAddress, $userAgent, false);
             $this->fail();
         }
@@ -205,21 +202,6 @@ class CustomerAuthService
         });
 
         return $user;
-    }
-
-    /**
-     * Count a wrong password and lock the account when the limit is reached.
-     */
-    private function registerFailedAttempt(User $user, AuthSetting $settings): void
-    {
-        $attempts = min(255, $user->failed_login_attempts + 1);
-        $attributes = ['failed_login_attempts' => $attempts];
-
-        if ($attempts >= max(1, $settings->max_login_attempts)) {
-            $attributes['locked_until'] = now()->addMinutes(max(1, $settings->lockout_minutes));
-        }
-
-        $user->forceFill($attributes)->save();
     }
 
     /**

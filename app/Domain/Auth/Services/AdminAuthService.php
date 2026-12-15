@@ -26,7 +26,7 @@ class AdminAuthService
 
     private const INVALID_CREDENTIALS = 'These credentials do not match our records.';
 
-    public function __construct(private SessionManager $sessions) {}
+    public function __construct(private SessionManager $sessions, private AccountLockout $lockout) {}
 
     /**
      * Verify an admin's credentials and apply the lockout policy.
@@ -43,7 +43,7 @@ class AdminAuthService
 
         if ($admin === null
             || ! $admin->is_active
-            || $admin->locked_until?->isFuture()
+            || $this->lockout->isLocked($admin)
             || ! $this->passwordMatches($admin, $password)
         ) {
             $this->recordAttempt($email, $ipAddress, $userAgent, false);
@@ -138,36 +138,9 @@ class AdminAuthService
             return true;
         }
 
-        $this->registerFailedAttempt($admin);
+        $this->lockout->registerFailure($admin);
 
         return false;
-    }
-
-    /**
-     * Count a wrong password and lock the account when the limit is reached.
-     *
-     * The row is locked while counting, so that parallel guesses are all counted.
-     */
-    private function registerFailedAttempt(Admin $admin): void
-    {
-        $settings = AuthSetting::current();
-
-        DB::transaction(function () use ($admin, $settings): void {
-            $current = Admin::query()->lockForUpdate()->find($admin->id);
-
-            if ($current === null) {
-                return;
-            }
-
-            $previousAttempts = $current->locked_until?->isPast() ? 0 : $current->failed_login_attempts;
-            $attempts = min(255, $previousAttempts + 1);
-            $isLocked = $attempts >= max(1, $settings->max_login_attempts);
-
-            $current->forceFill([
-                'failed_login_attempts' => $attempts,
-                'locked_until' => $isLocked ? now()->addMinutes(max(1, $settings->lockout_minutes)) : null,
-            ])->save();
-        });
     }
 
     /**
